@@ -1,3 +1,5 @@
+import yaml
+
 from notifications.app import app
 
 
@@ -11,6 +13,25 @@ def test_preview_renders_the_template():
     resp = client().post("/templates/preview", data=body, content_type="application/x-yaml")
     assert resp.status_code == 200
     assert resp.get_json()["preview"] == "Transfer of SGD 250.00 to Tan Wei Ling completed."
+
+
+def test_preview_uses_the_safe_yaml_loader(monkeypatch):
+    load = yaml.load
+
+    def safe_load_only(stream, Loader):
+        assert Loader is yaml.SafeLoader
+        return load(stream, Loader=Loader)
+
+    monkeypatch.setattr(yaml, "load", safe_load_only)
+    resp = client().post("/templates/preview", data=b"text: Preview", content_type="application/x-yaml")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"preview": "Preview"}
+
+
+def test_preview_rejects_malformed_yaml():
+    resp = client().post("/templates/preview", data=b"text: [", content_type="application/x-yaml")
+    assert resp.status_code == 400
+    assert resp.get_json() == {"error": "Invalid YAML template."}
 
 
 def test_send_queues_the_message(monkeypatch):

@@ -17,7 +17,10 @@ def render(template: dict) -> str:
 @app.post("/templates/preview")
 def preview():
     # The channel teams author templates in YAML and preview them here before publishing.
-    template = yaml.load(request.data, Loader=yaml.Loader)
+    try:
+        template = yaml.safe_load(request.data)
+    except yaml.YAMLError:
+        return jsonify({"error": "Invalid YAML template."}), 400
     return jsonify({"preview": render(template)})
 
 
